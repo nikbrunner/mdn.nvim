@@ -165,10 +165,11 @@ If the Markdown parser or highlight query is unavailable, mdn.nvim leaves the
 source readable without raising an error.
 
 Tables line up on screen even when their source is not padded. Every
-row stays on one screen line, also with `wrap`. A table wider than the window
-scrolls sideways as a whole when the cursor moves into a cell that is cut off;
-`j` and `k` keep the column. Insert mode shows the source of the cursor row. A
-buffer open in several windows uses the narrowest one.
+row stays on one screen line, also with `wrap`
+([ADR 1](docs/adr/0001-table-rows-stay-on-one-screen-line.md)). A table wider
+than the window scrolls sideways as a whole when the cursor moves into a cell
+that is cut off; `j` and `k` keep the column. Insert mode shows the source of
+the cursor row. A buffer open in several windows uses the narrowest one.
 
 While the cursor or a Visual selection is in a table, mdn.nvim sets
 `concealcursor` to `nvc`, so the row under the cursor stays drawn. Your own
