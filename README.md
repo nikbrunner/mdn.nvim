@@ -13,7 +13,7 @@ Most Markdown plugins do too much. mdn.nvim does exactly a few things:
 1. **Smart list continuation** — press Enter and the next list item appears automatically
 2. **Bullet/checkbox cycle** — `<C-k>` cycles: blank → bullet → [ ] → [~] → [x] → bullet
 3. **Concealed list markers** — shows padded symbols for list items and checkbox states; keeps the current line editable
-4. **Stable Markdown rendering** — shows links as labels and hides fence markers without collapsing source rows or payload; tables draw box lines and keep cell text unconcealed so columns line up
+4. **Stable Markdown rendering** — shows links as labels and hides fence markers without collapsing source rows or payload; tables draw box lines, line up their columns and scroll sideways when they are wider than the window
 5. **Yank link** — `yl` copies the whole Markdown link, or just the URL of a bare link
 6. **Ordered list renumbering** — numbers fix themselves after you insert, delete, paste, or move items
 7. **Table fit** — cells get padded so columns line up in the source, not only in the rendered view
@@ -163,6 +163,16 @@ both fence rows and all payload remain visible. Moving a window's cursor onto a
 concealed source line reveals that line; separate windows reveal independently.
 If the Markdown parser or highlight query is unavailable, mdn.nvim leaves the
 source readable without raising an error.
+
+Tables line up on screen even when their source is not padded. Every
+row stays on one screen line, also with `wrap`. A table wider than the window
+scrolls sideways as a whole when the cursor moves into a cell that is cut off;
+`j` and `k` keep the column. Insert mode shows the source of the cursor row. A
+buffer open in several windows uses the narrowest one.
+
+While the cursor or a Visual selection is in a table, mdn.nvim sets
+`concealcursor` to `nvc`, so the row under the cursor stays drawn. Your own
+value returns when the cursor leaves.
 
 Horizontal rules (`---`, `***`, `___`) fill the window with
 `rendering.horizontal_rule`, except on the cursor line. Frontmatter and setext

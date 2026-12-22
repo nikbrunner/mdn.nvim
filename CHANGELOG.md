@@ -14,6 +14,9 @@
   - Table cells are padded to line up in the source after leaving Insert mode and after Normal-mode edits, measured by display width and keeping alignment colons; `tables.auto_fit` turns this off.
 - Rendering — nbr <nikolaus.brunner@protonmail.ch>
   - Horizontal rules fill the window with a dashed line; `rendering.horizontal_rule` sets the filler text.
+  - Table columns line up on screen without padding in the source, and the header rule spans the full table.
+  - Table rows stay on one screen line, and tables wider than the window scroll sideways with the cursor.
+  - Table rows stay drawn under the cursor in Normal and Visual mode; Insert mode shows the source of the cursor row.
 - Health — nbr <nikolaus.brunner@protonmail.ch>
   - `:checkhealth mdn` reports whether the Markdown treesitter parser is available.
   - `:checkhealth mdn` reports whether Neovim has conceal-aware `wrap`.

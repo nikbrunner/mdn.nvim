@@ -75,14 +75,221 @@ elseif scenario == "table" then
     return screen_text(win, 6, 7) == "c after"
   end, "inline conceal never rendered outside the table")
 
-  equal("│ `a` │ [ ] │", screen_text(win, 2, 13))
-  equal("┝━━━━━┿━━━━━┥", screen_text(win, 3, 13))
+  equal("│ `a`   │ [ ]    │", screen_text(win, 2, 18))
+  equal("┝━━━━━━━┿━━━━━━━━┥", screen_text(win, 3, 18))
   equal("│ **b** │ x \\| y │", screen_text(win, 4, 18))
 
   vim.api.nvim_win_set_cursor(win, { 3, 0 })
   wait_for_screen(function()
-    return screen_text(win, 3, 13) == "| --- | :-: |"
+    return screen_text(win, 3, 18) == "| ---━━ | :-:━━━ |"
   end, "cursor row never revealed delimiter source")
+elseif scenario == "table_scroll" then
+  vim.g.MDN_SCREEN_ASYNC = true
+  vim.cmd("vsplit")
+  local win = vim.api.nvim_get_current_win()
+  vim.cmd("wincmd p | enew | wincmd p")
+  vim.api.nvim_win_set_width(win, 40)
+  local wo = vim.wo[win]
+  wo.wrap, wo.linebreak, wo.breakindent = true, true, true
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, {
+    "[top](u)",
+    "",
+    "| When | What | Skill |",
+    "| --- | :-: | --- |",
+    "| I hand it over              | Turns it into `notes` that link | `x` |",
+    "| a漢字漢字漢 | c | d |",
+    "| missing",
+    "",
+    "> | quoted cell that is too long for it | b |",
+    "> | - | - |",
+    "",
+    "after",
+  })
+  vim.api.nvim_win_set_cursor(win, { 2, 0 })
+  Render.attach(buf)
+  vim.treesitter.start(buf, "markdown")
+
+  local views = {
+    first = {
+      "│ When           │ What                 ",
+      "┝━━━━━━━━━━━━━━━━┿━━━━━━━━━━━━━━━━━━━━━━",
+      "│ I hand it over │ Turns it into `notes`",
+      "│ a漢字漢字漢    │ c                    ",
+      "│ missing        │                      ",
+    },
+    second = {
+      "     │ What                            │",
+      "━━━━━┿━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┿",
+      "over │ Turns it into `notes` that link │",
+      "     │ c                               │",
+      "     │                                 │",
+    },
+    last = {
+      "hat                            │ Skill │",
+      "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┿━━━━━━━┥",
+      "urns it into `notes` that link │ `x`   │",
+      "                               │ d     │",
+      "                               │       │",
+    },
+  }
+  local function shows(rows)
+    for i, expected in ipairs(rows) do
+      if screen_text(win, i + 2, 40) ~= expected then
+        return false
+      end
+    end
+    return screen_text(win, 12, 5) == "after"
+  end
+  local function cursor_on(row, text)
+    local col = vim.fn.col(".")
+    return vim.fn.line(".") == row and vim.api.nvim_get_current_line():sub(col, col + #text - 1) == text
+  end
+
+  local steps = {
+    {
+      keys = "",
+      check = function()
+        return shows(views.first) and screen_text(win, 9, 40) == "> │ quoted cell that is too long for it "
+      end,
+    },
+    {
+      keys = "jjjl",
+      check = function()
+        return shows(views.first) and cursor_on(5, " I hand") and wo.concealcursor == "nvc"
+      end,
+    },
+    {
+      keys = "fT",
+      check = function()
+        return shows(views.second) and vim.fn.screencol() == 8
+      end,
+    },
+    {
+      keys = "j",
+      check = function()
+        return shows(views.second) and cursor_on(6, "c |")
+      end,
+    },
+    {
+      keys = "k",
+      check = function()
+        return shows(views.second) and cursor_on(5, "Turns") and vim.fn.screencol() == 8
+      end,
+    },
+    {
+      keys = "gjgk",
+      check = function()
+        return shows(views.second) and cursor_on(5, "Turns") and vim.fn.screencol() == 8
+      end,
+    },
+    {
+      keys = "$",
+      check = function()
+        return shows(views.last) and vim.fn.screencol() == 40
+      end,
+    },
+    {
+      keys = "Vk",
+      check = function()
+        return shows(views.last)
+      end,
+    },
+    {
+      keys = "<Esc>5G0",
+      check = function()
+        return shows(views.first) and vim.fn.screencol() == 1
+      end,
+    },
+    {
+      keys = "8Ggk",
+      check = function()
+        return shows(views.first) and cursor_on(7, "| missing") and vim.fn.screencol() == 1
+      end,
+    },
+    {
+      keys = "lllgkgk",
+      check = function()
+        return shows(views.first) and cursor_on(5, " hand") and vim.fn.screencol() == 4
+      end,
+    },
+    {
+      keys = "gjgjgj",
+      check = function()
+        return vim.fn.line(".") == 8 and vim.fn.getcurpos()[5] == 4
+      end,
+    },
+    {
+      keys = "gk",
+      check = function()
+        return shows(views.first) and vim.fn.line(".") == 7 and vim.fn.screencol() == 4
+      end,
+    },
+    {
+      keys = "gg",
+      check = function()
+        return screen_text(win, 1, 8) == "[top](u)" and wo.concealcursor == ""
+      end,
+    },
+    {
+      keys = "5G<Cmd>vertical resize 60<CR>",
+      check = function()
+        return screen_text(win, 4, 60)
+            == "┝━━━━━━━━━━━━━━━━┿━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┿━━━━━━━┥"
+          and screen_text(win, 12, 5) == "after"
+      end,
+    },
+    {
+      keys = "<Cmd>setlocal conceallevel=0<CR>",
+      check = function()
+        return screen_text(win, 3, 24) == "| When | What | Skill | "
+      end,
+    },
+  }
+
+  local function finish(message)
+    if message then
+      io.stderr:write(message .. "\n")
+      vim.cmd("cquit")
+    end
+    vim.g.MDN_SCREEN_DONE = true
+    vim.cmd("qa!")
+  end
+  local function run_step(index)
+    local step = steps[index]
+    if not step then
+      finish()
+      return
+    end
+    vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes(step.keys, true, false, true), "n", false)
+    local deadline = vim.uv.hrtime() + 1e9
+    local function tick()
+      vim.cmd("redraw")
+      if step.check() then
+        run_step(index + 1)
+      elseif vim.uv.hrtime() < deadline then
+        vim.defer_fn(tick, 10)
+      else
+        local screen = {}
+        for row = 1, 13 do
+          screen[row] = screen_text(win, row, vim.api.nvim_win_get_width(win))
+        end
+        local cursor = vim.inspect(vim.fn.getcurpos()):gsub("%s+", " ")
+        finish(
+          ("step %d (%s) at %s, screen column %d:\n%s"):format(
+            index,
+            step.keys,
+            cursor,
+            vim.fn.screencol(),
+            table.concat(screen, "\n")
+          )
+        )
+      end
+    end
+    vim.defer_fn(tick, 20)
+  end
+  vim.defer_fn(function()
+    run_step(1)
+  end, 20)
 elseif scenario == "insert" then
   local win = vim.api.nvim_get_current_win()
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "```lua", "payload", "```", "after" })

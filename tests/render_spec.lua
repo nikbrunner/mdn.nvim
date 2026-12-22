@@ -412,6 +412,10 @@ describe("hybrid Markdown rendering", function()
     run_screen_scenario("table")
   end)
 
+  it("keeps wide tables on one line per row and scrolls them sideways", function()
+    run_screen_scenario("table_scroll")
+  end)
+
   it("fills the window with the horizontal rule and reveals it on the cursor row", function()
     run_screen_scenario("horizontal_rule")
   end)

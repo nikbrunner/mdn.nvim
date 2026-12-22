@@ -45,11 +45,12 @@ local function split_row(text)
   return cells
 end
 
+---Find the table a row belongs to.
 ---@param root TSNode
 ---@param buf integer
 ---@param row integer
 ---@return TSNode?
-local function table_at(root, buf, row)
+function M.at(root, buf, row)
   local line = vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1] or ""
   local col = math.max(#line:gsub("%s+$", "") - 1, 0)
   local node = root:named_descendant_for_range(row, col, row, col)
@@ -59,6 +60,43 @@ local function table_at(root, buf, row)
     end
     node = node:parent()
   end
+end
+
+---@class MdnTableRow
+---@field row integer 0-indexed buffer row
+---@field line string
+---@field prefix string Text before the table, such as a quote marker
+---@field cells MdnTableCell[]
+---@field delimiter boolean
+
+---Read the rows of a table and the display width each column needs.
+---@param buf integer Buffer id
+---@param tbl TSNode `pipe_table` node
+---@return MdnTableRow[] rows
+---@return integer[] widths
+function M.measure(buf, tbl)
+  local rows = {}
+  local widths = {}
+  for child in tbl:iter_children() do
+    local child_row, col = child:range()
+    if child:named() and child:type():match("^pipe_table_") then
+      local line = vim.api.nvim_buf_get_lines(buf, child_row, child_row + 1, false)[1]
+      local cells = split_row(line:sub(col + 1))
+      local delimiter = child:type() == "pipe_table_delimiter_row"
+      for i, cell in ipairs(cells) do
+        local width = delimiter and 3 or vim.fn.strdisplaywidth(cell.text)
+        widths[i] = math.max(widths[i] or 0, width)
+      end
+      table.insert(rows, {
+        row = child_row,
+        line = line,
+        prefix = line:sub(1, col),
+        cells = cells,
+        delimiter = delimiter,
+      })
+    end
+  end
+  return rows, widths
 end
 
 ---Pad the cells of the table around a row so its columns line up in the
@@ -72,35 +110,15 @@ function M.fit(buf, row)
     buf = vim.api.nvim_get_current_buf()
   end
   local root = Syntax.tree(buf)
-  local tbl = root and table_at(root, buf, row)
+  local tbl = root and M.at(root, buf, row)
   if not tbl then
     return false
   end
 
-  local rows = {}
-  for child in tbl:iter_children() do
-    local child_row, col = child:range()
-    if child:named() and child:type():match("^pipe_table_") then
-      local line = vim.api.nvim_buf_get_lines(buf, child_row, child_row + 1, false)[1]
-      table.insert(rows, {
-        row = child_row,
-        line = line,
-        prefix = line:sub(1, col),
-        cells = split_row(line:sub(col + 1)),
-        delimiter = child:type() == "pipe_table_delimiter_row",
-      })
-    end
-  end
-
-  local columns = #rows[1].cells
-  local widths = {}
+  local rows, widths = M.measure(buf, tbl)
   for _, r in ipairs(rows) do
-    for _ = #r.cells + 1, columns do
+    for _ = #r.cells + 1, #rows[1].cells do
       table.insert(r.cells, { text = "" })
-    end
-    for i, cell in ipairs(r.cells) do
-      local width = r.delimiter and 3 or vim.fn.strdisplaywidth(cell.text)
-      widths[i] = math.max(widths[i] or 0, width)
     end
   end
 

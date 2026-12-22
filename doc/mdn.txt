@@ -69,7 +69,14 @@ things you miss most when editing Markdown in Neovim.
   - Code-fence delimiters and language markers are concealed character-wise
   - Fence rows and all code payload remain visible while editing
   - Table pipes display as box-drawing lines and the header delimiter row
-    as a heavy rule; cell contents stay unconcealed so columns stay aligned
+    as a heavy rule; Markdown marks inside cells stay visible
+  - Table columns line up on screen without padding in the source
+  - Every table row stays on one screen line, also with 'wrap'; a table wider
+    than the narrowest window showing it scrolls sideways with the cursor
+  - |j| and |k| keep the column inside a table
+  - Insert mode shows the source of the cursor row
+  - 'concealcursor' is "nvc" while the cursor or a Visual selection is in a
+    table, and returns to your value after that
   - The cursor reveals source independently in each window
   - Missing Markdown parser or query support leaves readable source
 
